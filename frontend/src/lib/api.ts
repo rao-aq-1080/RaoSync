@@ -1,0 +1,68 @@
+export const API_BASE = '/api';
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: options?.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
+    ...options,
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    let msg = `Request failed (${res.status})`;
+    try {
+      const parsed = JSON.parse(errText);
+      msg = parsed.detail || parsed.message || msg;
+    } catch {
+      if (errText) msg = errText.slice(0, 200);
+    }
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+export const api = {
+  getHealth: () => request<any>('/health'),
+  getSettings: () => request<any>('/settings'),
+  updateProviderSettings: (body: any) =>
+    request<any>('/settings/providers', { method: 'PUT', body: JSON.stringify(body) }),
+  getDashboardOverview: () => request<any>('/dashboard/overview'),
+  getDashboardInsights: () => request<any>('/dashboard/insights'),
+  sendChat: (message: string, conversation_id?: string) =>
+    request<any>('/chat', { method: 'POST', body: JSON.stringify({ message, conversation_id }) }),
+  getChatHistory: () => request<any>('/chat/history'),
+  runResearch: (query: string, max_sources = 6) =>
+    request<any>('/research', { method: 'POST', body: JSON.stringify({ query, max_sources }) }),
+  listResearch: () => request<any>('/research'),
+  uploadFile: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<any>('/uploads', { method: 'POST', body: fd });
+  },
+  previewImport: (file_id: string, target_table?: string) =>
+    request<any>('/imports/preview', { method: 'POST', body: JSON.stringify({ file_id, target_table }) }),
+  confirmImport: (file_id: string, target_table: string, column_mapping: Record<string, string>) =>
+    request<any>('/imports/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ file_id, target_table, column_mapping }),
+    }),
+  getOrders: () => request<any>('/orders'),
+  getInventory: () => request<any>('/inventory'),
+  getFinance: () => request<any>('/finance'),
+  confirmReconciliation: (caseId: string, invoice_id: string, notes?: string) =>
+    request<any>(`/finance/reconciliation/${caseId}/confirm`, {
+      method: 'POST',
+      body: JSON.stringify({ invoice_id, notes }),
+    }),
+  getExceptions: () => request<any>('/exceptions'),
+  getActions: () => request<any>('/actions'),
+  approveAction: (id: string, decision_notes?: string) =>
+    request<any>(`/actions/${id}/approve`, { method: 'POST', body: JSON.stringify({ decision_notes }) }),
+  rejectAction: (id: string, decision_notes?: string) =>
+    request<any>(`/actions/${id}/reject`, { method: 'POST', body: JSON.stringify({ decision_notes }) }),
+  getAgentsStatus: () => request<any>('/agents/status'),
+  getAgentRuns: () => request<any>('/agents/runs'),
+};
+
+export function formatPKR(val: number | undefined | null): string {
+  if (val === undefined || val === null || Number.isNaN(val)) return 'PKR 0';
+  return `PKR ${Number(val).toLocaleString('en-PK', { maximumFractionDigits: 0 })}`;
+}
