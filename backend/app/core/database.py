@@ -267,6 +267,11 @@ class DatabaseManager:
                     approved_by TEXT,
                     decision_notes TEXT,
                     related_exception_id TEXT,
+                    source_research_report_id TEXT REFERENCES research_reports(id) ON DELETE SET NULL,
+                    outcome_status TEXT NOT NULL DEFAULT 'pending',
+                    outcome_notes TEXT,
+                    completed_by TEXT,
+                    completed_at TEXT,
                     created_at TEXT NOT NULL,
                     decided_at TEXT
                 );
@@ -331,6 +336,24 @@ class DatabaseManager:
                     created_at TEXT NOT NULL
                 );
                 """
+            )
+            action_columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(recommended_actions)").fetchall()
+            }
+            action_column_definitions = {
+                "source_research_report_id": "TEXT",
+                "outcome_status": "TEXT NOT NULL DEFAULT 'pending'",
+                "outcome_notes": "TEXT",
+                "completed_by": "TEXT",
+                "completed_at": "TEXT",
+            }
+            for column, definition in action_column_definitions.items():
+                if column not in action_columns:
+                    conn.execute(f"ALTER TABLE recommended_actions ADD COLUMN {column} {definition}")
+            conn.execute(
+                """CREATE UNIQUE INDEX IF NOT EXISTS idx_action_research_report
+                ON recommended_actions(source_research_report_id)
+                WHERE source_research_report_id IS NOT NULL"""
             )
 
     def fetch_all(self, query: str, params: tuple = ()) -> list[dict[str, Any]]:

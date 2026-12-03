@@ -245,9 +245,28 @@ CREATE TABLE IF NOT EXISTS recommended_actions (
     approved_by TEXT,
     decision_notes TEXT,
     related_exception_id UUID REFERENCES operational_exceptions(id) ON DELETE SET NULL,
+    source_research_report_id UUID REFERENCES research_reports(id) ON DELETE SET NULL,
+    outcome_status TEXT NOT NULL DEFAULT 'pending',
+    outcome_notes TEXT,
+    completed_by TEXT,
+    completed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     decided_at TIMESTAMPTZ
 );
+
+ALTER TABLE recommended_actions
+    ADD COLUMN IF NOT EXISTS source_research_report_id UUID REFERENCES research_reports(id) ON DELETE SET NULL;
+ALTER TABLE recommended_actions
+    ADD COLUMN IF NOT EXISTS outcome_status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE recommended_actions
+    ADD COLUMN IF NOT EXISTS outcome_notes TEXT;
+ALTER TABLE recommended_actions
+    ADD COLUMN IF NOT EXISTS completed_by TEXT;
+ALTER TABLE recommended_actions
+    ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_action_research_report
+    ON recommended_actions(source_research_report_id)
+    WHERE source_research_report_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS agent_runs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

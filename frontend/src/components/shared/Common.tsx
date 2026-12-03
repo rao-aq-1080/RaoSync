@@ -8,8 +8,12 @@ import {
   FileSpreadsheet,
   Loader2,
   ShieldCheck,
+  Sparkles,
+  ArrowUpRight,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { MAX_CHAT_CSV_BYTES, stageDatasetCsvForChat } from '../../lib/datasetChat';
+import { useNavigate } from 'react-router-dom';
 
 export function StatusBadge({ status }: { status: string }) {
   const s = (status || '').toLowerCase();
@@ -249,11 +253,13 @@ export function FileImportModal({
   onClose: () => void;
   onImported: () => void;
 }) {
+  const navigate = useNavigate();
   const [step, setStep] = useState<'upload' | 'preview' | 'done'>('upload');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<any>(null);
   const [result, setResult] = useState<any>(null);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
 
   if (!open) return null;
 
@@ -265,6 +271,7 @@ export function FileImportModal({
     try {
       const up = await api.uploadFile(file);
       const prev = await api.previewImport(up.file_id);
+      setUploadedFile(file);
       setPreview(prev);
       setStep('preview');
     } catch (err: any) {
@@ -293,6 +300,30 @@ export function FileImportModal({
       setLoading(false);
     }
   };
+
+  const handleChatWithDataset = async () => {
+    if (!uploadedFile) return;
+    setLoading(true);
+    setError(null);
+    try {
+      stageDatasetCsvForChat({
+        filename: uploadedFile.name,
+        contents: await uploadedFile.text(),
+      });
+      onClose();
+      navigate('/workspace');
+    } catch (err: any) {
+      setError(err.message || 'Unable to open this dataset in AI Workspace.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const canChatWithUploadedFile = Boolean(
+    uploadedFile &&
+    uploadedFile.name.toLowerCase().endsWith('.csv') &&
+    uploadedFile.size <= MAX_CHAT_CSV_BYTES
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
@@ -409,6 +440,21 @@ export function FileImportModal({
                 Imported <strong className="text-emerald-400">{result.imported_rows}</strong> of {result.total_rows} rows into{' '}
                 <code className="text-white font-mono">{result.target_table}</code> ({result.rejected_rows} rejected).
               </p>
+              {canChatWithUploadedFile ? (
+                <button
+                  onClick={handleChatWithDataset}
+                  disabled={loading}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 text-zinc-950 text-xs font-semibold transition-colors"
+                >
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  Chat with this dataset
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <p className="text-[11px] text-zinc-500">
+                  Dataset chat currently supports CSV files up to 5 MB.
+                </p>
+              )}
               <div className="flex items-center justify-center gap-2.5 pt-2">
                 <a
                   href="/bi"

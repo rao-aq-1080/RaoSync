@@ -28,10 +28,18 @@ export const api = {
   getDashboardInsights: () => request<any>('/dashboard/insights'),
   sendChat: (message: string, conversation_id?: string) =>
     request<any>('/chat', { method: 'POST', body: JSON.stringify({ message, conversation_id }) }),
+  sendDatasetChat: (body: {
+    question: string;
+    dataset_name: string;
+    dataset_context: string;
+    history: { role: 'user' | 'assistant'; content: string }[];
+  }) => request<any>('/dataset-chat', { method: 'POST', body: JSON.stringify(body) }),
   getChatHistory: () => request<any>('/chat/history'),
   runResearch: (query: string, max_sources = 6) =>
     request<any>('/research', { method: 'POST', body: JSON.stringify({ query, max_sources }) }),
   listResearch: () => request<any>('/research'),
+  createResearchAction: (reportId: string) =>
+    request<any>(`/research/${reportId}/actions`, { method: 'POST' }),
   uploadFile: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
@@ -54,10 +62,27 @@ export const api = {
     }),
   getExceptions: () => request<any>('/exceptions'),
   getActions: () => request<any>('/actions'),
-  approveAction: (id: string, decision_notes?: string) =>
-    request<any>(`/actions/${id}/approve`, { method: 'POST', body: JSON.stringify({ decision_notes }) }),
-  rejectAction: (id: string, decision_notes?: string) =>
-    request<any>(`/actions/${id}/reject`, { method: 'POST', body: JSON.stringify({ decision_notes }) }),
+  getActionHistory: (id: string) => request<any>(`/actions/${id}/history`),
+  recordActionOutcome: (
+    id: string,
+    outcome_status: 'completed' | 'partially_completed' | 'failed',
+    outcome_notes: string,
+    completed_by?: string
+  ) =>
+    request<any>(`/actions/${id}/outcome`, {
+      method: 'POST',
+      body: JSON.stringify({ outcome_status, outcome_notes, completed_by }),
+    }),
+  approveAction: (id: string, decision_notes?: string, approved_by?: string) =>
+    request<any>(`/actions/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ decision_notes, approved_by }),
+    }),
+  rejectAction: (id: string, decision_notes?: string, approved_by?: string) =>
+    request<any>(`/actions/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ decision_notes, approved_by }),
+    }),
   getAgentsStatus: () => request<any>('/agents/status'),
   getAgentRuns: () => request<any>('/agents/runs'),
 };

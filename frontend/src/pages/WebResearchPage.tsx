@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Globe, Search, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Globe, Search, ExternalLink, Loader2, ShieldCheck, ClipboardCheck, ArrowUpRight } from 'lucide-react';
 import { api } from '../lib/api';
 import { StatusBadge } from '../components/shared/Common';
 
@@ -14,6 +15,8 @@ export function WebResearchPage() {
   const [query, setQuery] = useState('');
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [creatingActionId, setCreatingActionId] = useState<string | null>(null);
+  const [createdActions, setCreatedActions] = useState<Record<string, string>>({});
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -40,6 +43,20 @@ export function WebResearchPage() {
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     await executeSearch(query);
+  };
+
+  const createSourcingAction = async (reportId: string) => {
+    setCreatingActionId(reportId);
+    setError(null);
+    try {
+      const result = await api.createResearchAction(reportId);
+      setCreatedActions((previous) => ({ ...previous, [reportId]: result.action.id }));
+      qc.invalidateQueries({ queryKey: ['actions'] });
+    } catch (err: any) {
+      setError(err.message || 'Unable to create a sourcing action from this report.');
+    } finally {
+      setCreatingActionId(null);
+    }
   };
 
   return (
@@ -102,7 +119,7 @@ export function WebResearchPage() {
       ) : (
         <div className="space-y-6">
           {data.reports.map((rep: any) => (
-            <div key={rep.id} className="surface-card rounded-xl p-5 space-y-4">
+            <div key={rep.id} id={`report-${rep.id}`} className="surface-card rounded-xl p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-medium text-white">{rep.query}</h2>
@@ -114,6 +131,37 @@ export function WebResearchPage() {
               </div>
 
               <p className="text-xs text-zinc-300 leading-relaxed">{rep.summary}</p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-white/[0.025] border border-white/[0.06]">
+                <p className="text-[11px] text-zinc-400">
+                  Verified reports can become approval-gated sourcing drafts with their citations attached.
+                </p>
+                {createdActions[rep.id] ? (
+                  <Link
+                    to="/actions"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-medium"
+                  >
+                    Draft in Approvals <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                ) : (
+                  <button
+                    onClick={() => createSourcingAction(rep.id)}
+                    disabled={
+                      creatingActionId === rep.id ||
+                      rep.status !== 'completed' ||
+                      !['Official source found', 'Independently corroborated'].includes(rep.verification_label) ||
+                      !rep.sources?.length
+                    }
+                    title="Requires completed research with official or independently corroborated source evidence."
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white text-zinc-950 text-xs font-semibold hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {creatingActionId === rep.id
+                      ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      : <ClipboardCheck className="w-3.5 h-3.5" />}
+                    Create sourcing draft
+                  </button>
+                )}
+              </div>
 
               {rep.comparison_table?.length > 0 && (
                 <div className="overflow-x-auto border border-white/[0.06] rounded-lg">

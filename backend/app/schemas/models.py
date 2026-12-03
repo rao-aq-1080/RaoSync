@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -8,14 +8,32 @@ class ChatRequest(BaseModel):
     attached_file_id: Optional[str] = None
 
 
+class DatasetChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=4000)
+
+
+class DatasetChatRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=1000)
+    dataset_name: str = Field(..., min_length=1, max_length=255)
+    dataset_context: str = Field(..., min_length=1, max_length=18000)
+    history: list[DatasetChatMessage] = Field(default_factory=list, max_length=8)
+
+
 class ResearchRequest(BaseModel):
     query: str = Field(..., min_length=2, max_length=1000)
     max_sources: int = Field(default=6, ge=1, le=10)
 
 
 class ActionDecisionRequest(BaseModel):
-    decision_notes: Optional[str] = None
-    approved_by: str = "Operations Manager"
+    decision_notes: Optional[str] = Field(default=None, max_length=2000)
+    approved_by: str = Field(default="Operations Manager", min_length=1, max_length=100)
+
+
+class ActionOutcomeRequest(BaseModel):
+    outcome_status: Literal["completed", "partially_completed", "failed"]
+    outcome_notes: str = Field(..., min_length=2, max_length=2000)
+    completed_by: str = Field(default="Operations Manager", min_length=1, max_length=100)
 
 
 class ImportPreviewRequest(BaseModel):
